@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Romanian CNP Validator: live demo</title>
+  <meta name="description" content="Validate, parse and generate Romanian personal numeric codes (CNP) in your browser. Every function of the romanian-cnp-validator library, with the rules explained.">
+  <style>
+    :root {
+      --fg: #1f2328; --muted: #59636e; --bg: #ffffff; --panel: #f6f8fa; --line: #d0d7de;
+      --ok: #1a7f37; --bad: #cf222e; --accent: #0969da;
+      --s: #8250df; --date: #0969da; --county: #bf3989; --seq: #9a6700; --ctrl: #1a7f37;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --fg: #e6edf3; --muted: #9198a1; --bg: #0d1117; --panel: #161b22; --line: #30363d;
+        --ok: #3fb950; --bad: #f85149; --accent: #4493f8;
+        --s: #ab7df8; --date: #4493f8; --county: #db61a2; --seq: #d29922; --ctrl: #3fb950;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); margin: 0; }
+    header, main, footer { max-width: 960px; margin: 0 auto; padding: 0 1rem; }
+    header { padding-top: 2rem; }
+    h1 { margin: 0 0 .25rem; font-size: 2rem; }
+    h2 { margin: 0 0 .5rem; font-size: 1.35rem; }
+    h3 { margin: 1.25rem 0 .35rem; font-size: 1.05rem; }
+    a { color: var(--accent); }
+    nav { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin: 1rem 0; font-size: 15px; }
+    section { border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.2rem; margin: 1.1rem 0; }
+    input, select, button, textarea { font: inherit; padding: .4rem .6rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+    button { cursor: pointer; background: var(--panel); }
+    button:hover { border-color: var(--accent); }
+    textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 14px; }
+    .mono, code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    input.big { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 1.3rem; letter-spacing: .08em; width: 16ch; }
+    pre { background: var(--panel); padding: .75rem; border-radius: 6px; overflow-x: auto; font-size: 14px; margin: .5rem 0; }
+    code { background: var(--panel); padding: .05rem .3rem; border-radius: 4px; font-size: 90%; }
+    pre code { background: none; padding: 0; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: .5rem; }
+    th, td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    td.num, th.num { text-align: right; }
+    .row { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; margin: .5rem 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .6rem 1rem; margin: .5rem 0; }
+    .grid label { display: flex; flex-direction: column; font-size: 14px; color: var(--muted); gap: .2rem; }
+    .grid label.check { flex-direction: row; align-items: center; gap: .4rem; color: var(--fg); }
+    .ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
+    .hint { color: var(--muted); font-size: 14px; }
+    .digits { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .4rem; margin: .75rem 0 .4rem; max-width: 640px; }
+    .part { border: 2px solid; border-radius: 8px; padding: .3rem .2rem; text-align: center; }
+    .part b { display: block; font: 600 1.25rem ui-monospace, Consolas, monospace; letter-spacing: .1em; }
+    .part span { display: block; font-size: 12px; line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .legend { margin: 0 0 .5rem; padding-left: 1.2rem; font-size: 14px; color: var(--muted); }
+    .legend b { color: var(--fg); font-family: ui-monospace, Consolas, monospace; }
+    .p-s { border-color: var(--s); } .p-s b { color: var(--s); }
+    .p-date { border-color: var(--date); } .p-date b { color: var(--date); }
+    .p-county { border-color: var(--county); } .p-county b { color: var(--county); }
+    .p-seq { border-color: var(--seq); } .p-seq b { color: var(--seq); }
+    .p-ctrl { border-color: var(--ctrl); } .p-ctrl b { color: var(--ctrl); }
+    .pick { cursor: pointer; text-decoration: underline dotted; }
+    .badge { display: inline-block; font-size: 12px; padding: .05rem .45rem; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+    footer { color: var(--muted); font-size: 14px; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Romanian CNP Validator</h1>
+  <p>Validate, parse and generate Romanian personal numeric codes (CNP, <em>cod numeric personal</em>).
+     Everything runs in your browser: nothing you type leaves this page.
+     This page uses the same build that is published on npm, so what you see is what your code gets.</p>
+  <p class="hint">Library: <a href="https://github.com/andyhatestheworld/romanian-cnp-validator">GitHub</a></p>
+  <nav>
+    <a href="#validate">Validate and parse</a>
+    <a href="#control">Control digit</a>
+    <a href="#generate">Generate</a>
+    <a href="#batch">Batch check</a>
+    <a href="#counties">County codes</a>
+    <a href="#tests">Tests</a>
+    <a href="#use">Use it in your code</a>
+  </nav>
+  <p id="loadError" class="bad" hidden>The library did not load. If you opened this file locally, build it first:
+     <code>cd packages/javascript &amp;&amp; npm run build</code>.</p>
+</header>
+
+<main>
+  <!-- 1. validate / isValid / parse ------------------------------------------------>
+  <section id="validate">
+    <h2>Validate and parse</h2>
+    <p class="hint"><code>validate(cnp, options)</code>, <code>isValid(cnp, options)</code> and <code>parse(cnp, options)</code>.
+       Checks run in a fixed order, and the first failing check is reported.</p>
+    <div class="row">
+      <input id="cnp" class="big" maxlength="20" placeholder="1900101120013" autocomplete="off" spellcheck="false" aria-label="CNP">
+      <label>Reference date <input id="refDate" type="date"></label>
+      <button id="example">Example</button>
+    </div>
+    <p class="hint">The reference date is "today" for the checks: a birth date after it is rejected, and age is counted up to it.</p>
+    <p id="status" aria-live="polite"></p>
+    <div id="breakdown"></div>
+    <h3>What the functions return</h3>
+    <pre id="calls"><code>Type a CNP above.</code></pre>
+  </section>
+
+  <!-- 2. computeControlDigit / CONTROL_KEY ------------------------------------------>
+  <section id="control">
+    <h2>Control digit</h2>
+    <p class="hint"><code>computeControlDigit(first12)</code> and <code>CONTROL_KEY</code>. Each of the first 12 digits is multiplied by
+       the matching digit of the key <code id="key"></code>. The products are added, and the sum is divided by 11.
+       The remainder is the control digit, except that a remainder of 10 becomes 1 (HG 1375/2006, art. 14).</p>
+    <div class="row">
+      <input id="first12" class="big" maxlength="12" placeholder="190010112001" autocomplete="off" spellcheck="false" aria-label="First 12 digits">
+    </div>
+    <div id="controlOut"></div>
+  </section>
+
+  <!-- 3. generate ---------------------------------------------------------------------->
+  <section id="generate">
+    <h2>Generate</h2>
+    <p class="hint"><code>generate(options)</code> returns a valid CNP for test data. Every option is optional.
+       Generated CNPs are synthetic: one may still belong to a real person by chance, so never use them as real identities.</p>
+    <div class="grid">
+      <label>sex <select id="gSex"><option value="">any</option><option>male</option><option>female</option></select></label>
+      <label>county <select id="gCounty"><option value="">any (never 70)</option></select></label>
+      <label>birthDate (exact) <input id="gBirth" type="date"></label>
+      <label>minAge <input id="gMin" type="number" min="0" placeholder="0"></label>
+      <label>maxAge <input id="gMax" type="number" min="0" placeholder="100"></label>
+      <label>sequence (1-999) <input id="gSeq" type="number" min="1" max="999" placeholder="random"></label>
+      <label>referenceDate <input id="gRef" type="date"></label>
+      <label>seed (random) <input id="gSeed" type="number" placeholder="none: Math.random"></label>
+      <label>how many <input id="gCount" type="number" min="1" max="1000" value="5"></label>
+      <label class="check"><input id="gResident" type="checkbox"> resident (S = 7/8)</label>
+    </div>
+    <div class="row"><button id="gen">Generate</button> <span class="hint">Click a result to validate it above.</span></div>
+    <div id="genOut"></div>
+    <h3>The same call in code</h3>
+    <pre><code id="genCode"></code></pre>
+  </section>
+
+  <!-- 4. batch ---------------------------------------------------------------------------->
+  <section id="batch">
+    <h2>Batch check</h2>
+    <p class="hint">One CNP per line (spaces and empty lines are ignored). Uses <code>validate</code> and <code>parse</code> with the reference date above.</p>
+    <textarea id="batchIn" rows="6" spellcheck="false">1900101120013
+2851231431232
+7850305123450
+1900101120014
+9900101120011</textarea>
+    <div class="row"><button id="batchRun">Check all</button> <span id="batchSummary"></span></div>
+    <div id="batchOut"></div>
+  </section>
+
+  <!-- 5. counties ---------------------------------------------------------------------------->
+  <section id="counties">
+    <h2>County codes (JJ)</h2>
+    <p class="hint"><code>COUNTIES</code> and <code>getCounty(code)</code>. Code 70 is the national code used by the SIIEASC system since 2024.
+       Sectors 47 and 48 existed only until 1979-08-03, so they are valid only for births up to that date.</p>
+    <div class="row">
+      <label>getCounty( <input id="countyCode" maxlength="2" size="3" class="mono" placeholder="40"> )</label>
+      <label>Filter <input id="countyFilter" placeholder="name or code"></label>
+    </div>
+    <pre id="countyOut"><code>getCounty("40")</code></pre>
+    <table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th>ISO 3166-2</th><th>Valid until</th></tr></thead><tbody id="countyRows"></tbody></table>
+  </section>
+
+  <!-- 6. tests --------------------------------------------------------------------------------->
+  <section id="tests">
+    <h2>Tests</h2>
+    <p class="hint">Every language package must pass the same shared test vectors; here they run against this build.
+       The stress test generates many CNPs with random options and checks that each one is valid and matches its options.</p>
+    <div class="row">
+      <button id="runVectors">Run shared test vectors</button>
+      <label>Stress test <input id="stressCount" type="number" value="10000" min="1" max="1000000" style="width:10ch"></label>
+      <button id="runStress">Run stress test</button>
+    </div>
+    <div id="testOut"></div>
+  </section>
+
+  <!-- 7. use ---------------------------------------------------------------------------------->
+  <section id="use">
+    <h2>Use it in your code</h2>
+<pre><code>npm install romanian-cnp-validator
+
+import { validate, isValid, parse, generate, computeControlDigit, getCounty, COUNTIES, CONTROL_KEY }
+  from 'romanian-cnp-validator';
+
+isValid('1900101120013');                       // true
+validate('1900101120014');                      // { valid: false, error: 'INVALID_CONTROL_DIGIT', message: ... }
+parse('1900101120013').county.name;             // 'Cluj'
+generate({ sex: 'female', county: '40', minAge: 18, maxAge: 30 });</code></pre>
+    <p>In a page without a build step:</p>
+<pre><code>&lt;script src="https://cdn.jsdelivr.net/npm/romanian-cnp-validator@1/dist/cnp.min.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const { isValid } = window.RomanianCNP;
+&lt;/script&gt;</code></pre>
+    <p class="hint">The rules, edge cases and their official sources are explained in the
+       <a href="https://github.com/andyhatestheworld/romanian-cnp-validator#how-a-cnp-works">README</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <p>MIT License. Copyright (c) 2026 Andrei-Florin Opriș. This page has no tracking and sends nothing anywhere.</p>
+</footer>
+
+<script src="cnp.min.js"></script>
+<script>
+  // Local preview: fall back to the package build when cnp.min.js is not next to this page.
+  if (!window.RomanianCNP) document.write('<script src="../packages/javascript/dist/cnp.min.js"><\/script>');
+</script>
+<script src="test-vectors.js"></script>
+<script>
+  if (!window.CNP_TEST_VECTORS) document.write('<script src="../examples/javascript/test-vectors.js"><\/script>');
+</script>
+<script>
+(() => {
+  if (!window.RomanianCNP) { document.getElementById('loadError').hidden = false; return; }
+  const { validate, isValid, parse, generate, computeControlDigit, getCounty, COUNTIES, CONTROL_KEY } = window.RomanianCNP;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const json = (v) => JSON.stringify(v, null, 2);
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  // ---- 1. Validate and parse ------------------------------------------------
+  const SEX_DIGITS = {
+    1: 'male, born 1900-1999', 2: 'female, born 1900-1999',
+    3: 'male, born 1800-1899', 4: 'female, born 1800-1899',
+    5: 'male, born 2000-2099', 6: 'female, born 2000-2099',
+    7: 'male resident (foreign citizen)', 8: 'female resident (foreign citizen)',
+    9: 'NIF: a tax number from ANAF, not a CNP',
+  };
+  const ERROR_HELP = {
+    NOT_A_STRING: 'The input must be text.',
+    INVALID_LENGTH: 'A CNP has exactly 13 digits.',
+    NON_DIGIT: 'Only the digits 0-9 are allowed.',
+    INVALID_SEX_DIGIT: 'The first digit must be 1-8.',
+    NIF_NOT_CNP: 'A first digit of 9 marks an ANAF tax number (NIF), which is not a CNP.',
+    INVALID_DATE: 'Digits 2-7 must form a real calendar date.',
+    FUTURE_DATE: 'The birth date is after the reference date.',
+    INVALID_COUNTY: 'Digits 8-9 are not a known county code.',
+    COUNTY_NOT_VALID_FOR_DATE: 'Sectors 47 and 48 are valid only for births up to 1979-08-03.',
+    INVALID_SEQUENCE: 'Digits 10-12 must be 001-999.',
+    INVALID_CONTROL_DIGIT: 'The last digit does not match the control digit computed from the first 12.',
+  };
+
+  function partsHtml(cnp, info) {
+    const county = getCounty(cnp.slice(7, 9));
+    const expected = computeControlDigit(cnp.slice(0, 12));
+    const parts = [
+      ['p-s', cnp[0], 'S', 'sex'],
+      ['p-date', cnp.slice(1, 3), 'AA', 'year'],
+      ['p-date', cnp.slice(3, 5), 'LL', 'month'],
+      ['p-date', cnp.slice(5, 7), 'ZZ', 'day'],
+      ['p-county', cnp.slice(7, 9), 'JJ', 'county'],
+      ['p-seq', cnp.slice(9, 12), 'NNN', 'sequence'],
+      ['p-ctrl', cnp[12], 'C', 'control'],
+    ];
+    const legend = [
+      `<b>S = ${esc(cnp[0])}</b>: ${esc(SEX_DIGITS[cnp[0]] || 'not a valid first digit')}`,
+      `<b>JJ = ${esc(cnp.slice(7, 9))}</b>: ${esc(county ? county.name : 'unknown county code')}`,
+      `<b>C = ${esc(cnp[12])}</b>: computed from the first 12 digits = ${expected}` +
+        (String(expected) === cnp[12] ? ' (matches)' : ' (does not match)'),
+    ];
+    return '<div class="digits">' + parts.map(([cls, digits, label, note]) =>
+      `<div class="part ${cls}"><b>${esc(digits)}</b><span>${label}</span><span>${note}</span></div>`).join('') + '</div>' +
+      `<ul class="legend">${legend.map((l) => `<li>${l}</li>`).join('')}</ul>` +
+      (info && info.centuryInferred
+        ? '<p class="hint">For residents (S = 7/8) the century is not encoded, so it is inferred: the most recent matching year that is not in the future. <code>centuryInferred</code> is <code>true</code> to show this.</p>'
+        : '');
+  }
+
+  function check() {
+    const value = $('cnp').value.trim();
+    const referenceDate = $('refDate').value || today();
+    if (!value) { $('status').textContent = ''; $('breakdown').innerHTML = ''; $('calls').innerHTML = '<code>Type a CNP above.</code>'; return; }
+    const options = { referenceDate };
+    const result = validate(value, options);
+    const info = parse(value, options);
+    $('status').innerHTML = result.valid
+      ? `<span class="ok">Valid CNP</span>: ${esc(info.sex)}, born ${esc(info.birthDate)} (age ${info.age}), ${esc(info.county.name)}${info.resident ? ', resident' : ''}.`
+      : `<span class="bad">Invalid: ${esc(result.error)}</span>. ${esc(ERROR_HELP[result.error] || result.message)}`;
+    $('breakdown').innerHTML = /^\d{13}$/.test(value) ? partsHtml(value, info) : '';
+    const arg = JSON.stringify(value);
+    const opt = `{ referenceDate: '${referenceDate}' }`;
+    $('calls').innerHTML = `<code>${esc(
+      `validate(${arg}, ${opt})\n// ${JSON.stringify(result)}\n\n` +
+      `isValid(${arg}, ${opt})\n// ${isValid(value, options)}\n\n` +
+      `parse(${arg}, ${opt})\n// ${info ? json(info).replace(/\n/g, '\n// ') : 'null'}`)}</code>`;
+  }
+  $('refDate').value = today();
+  $('cnp').addEventListener('input', check);
+  $('refDate').addEventListener('input', () => { check(); });
+  $('example').addEventListener('click', () => {
+    const samples = ['1900101120013', '2851231431232', '7850305123450', '5040229400011', '1790801470011', '1800101470017', '1900101120014', '9900101120011'];
+    const current = samples.indexOf($('cnp').value.trim());
+    $('cnp').value = samples[(current + 1) % samples.length];
+    check();
+  });
+
+  // ---- 2. Control digit -------------------------------------------------------
+  $('key').textContent = CONTROL_KEY;
+  function control() {
+    const digits = $('first12').value.trim();
+    if (!digits) { $('controlOut').innerHTML = ''; return; }
+    let result;
+    try { result = computeControlDigit(digits); }
+    catch (e) { $('controlOut').innerHTML = `<p class="bad">${esc(e.name)}: ${esc(e.message)}</p>`; return; }
+    let sum = 0;
+    const rows = [...digits].map((d, i) => {
+      const product = Number(d) * Number(CONTROL_KEY[i]);
+      sum += product;
+      return `<td class="num">${d} x ${CONTROL_KEY[i]} = ${product}</td>`;
+    });
+    const remainder = sum % 11;
+    $('controlOut').innerHTML =
+      `<table><tr>${rows.slice(0, 6).join('')}</tr><tr>${rows.slice(6).join('')}</tr></table>` +
+      `<p>Sum = <b>${sum}</b>; ${sum} mod 11 = <b>${remainder}</b>` +
+      (remainder === 10 ? '; a remainder of 10 becomes <b>1</b>' : '') +
+      `. <code>computeControlDigit("${esc(digits)}")</code> = <span class="ok">${result}</span>.
+       Full CNP: <span class="pick mono" data-cnp="${esc(digits + result)}">${esc(digits + result)}</span></p>`;
+  }
+  $('first12').addEventListener('input', control);
+  $('first12').value = '190010112001';
+  control();
+
+  // ---- 3. Generate --------------------------------------------------------------
+  for (const c of COUNTIES) $('gCounty').add(new Option(`${c.code} - ${c.name}`, c.code));
+  $('gRef').placeholder = today();
+
+  // mulberry32: a small seedable generator, for repeatable test data.
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function generateOptions() {
+    const o = {};
+    if ($('gSex').value) o.sex = $('gSex').value;
+    if ($('gCounty').value) o.county = $('gCounty').value;
+    if ($('gBirth').value) o.birthDate = $('gBirth').value;
+    if ($('gMin').value !== '') o.minAge = Number($('gMin').value);
+    if ($('gMax').value !== '') o.maxAge = Number($('gMax').value);
+    if ($('gSeq').value !== '') o.sequence = Number($('gSeq').value);
+    if ($('gRef').value) o.referenceDate = $('gRef').value;
+    if ($('gResident').checked) o.resident = true;
+    return o;
+  }
+
+  function showGenerateCode() {
+    const o = generateOptions();
+    const seed = $('gSeed').value;
+    const body = Object.entries(o).map(([k, v]) => `${k}: ${JSON.stringify(v).replace(/"/g, "'")}`);
+    if (seed !== '') body.push(`random: mulberry32(${Number(seed)})  // any () => number in [0, 1)`);
+    $('genCode').textContent = body.length ? `generate({\n  ${body.join(',\n  ')}\n});` : 'generate();';
+  }
+
+  function runGenerate() {
+    const o = generateOptions();
+    const seed = $('gSeed').value;
+    if (seed !== '') o.random = mulberry32(Number(seed));
+    const count = Math.max(1, Math.min(1000, Number($('gCount').value) || 1));
+    const ref = o.referenceDate || today();
+    try {
+      const rows = Array.from({ length: count }, () => {
+        const cnp = generate(o);
+        const info = parse(cnp, { referenceDate: ref });
+        return `<tr><td class="mono"><span class="pick" data-cnp="${cnp}">${cnp}</span></td><td>${info.sex}</td><td>${info.birthDate}</td><td class="num">${info.age}</td><td>${esc(info.county.code)} ${esc(info.county.name)}</td><td>${info.resident ? 'yes' : 'no'}</td></tr>`;
+      });
+      $('genOut').innerHTML = `<table><thead><tr><th>CNP</th><th>Sex</th><th>Birth date</th><th class="num">Age</th><th>County</th><th>Resident</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    } catch (e) {
+      $('genOut').innerHTML = `<p class="bad">${esc(e.name)}: ${esc(e.message)}</p>`;
+    }
+    showGenerateCode();
+  }
+  $('gen').addEventListener('click', runGenerate);
+  document.querySelectorAll('#generate input, #generate select').forEach((el) => el.addEventListener('input', showGenerateCode));
+  showGenerateCode();
+
+  document.addEventListener('click', (e) => {
+    const cnp = e.target.dataset && e.target.dataset.cnp;
+    if (!cnp) return;
+    $('cnp').value = cnp;
+    check();
+    $('validate').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  // ---- 4. Batch ------------------------------------------------------------------
+  $('batchRun').addEventListener('click', () => {
+    const referenceDate = $('refDate').value || today();
+    const lines = $('batchIn').value.split('\n').map((l) => l.replace(/\s+/g, '')).filter(Boolean);
+    let ok = 0;
+    const rows = lines.map((cnp) => {
+      const r = validate(cnp, { referenceDate });
+      if (!r.valid) return `<tr><td class="mono">${esc(cnp)}</td><td class="bad">${esc(r.error)}</td><td colspan="3">${esc(r.message)}</td></tr>`;
+      ok++;
+      const i = parse(cnp, { referenceDate });
+      return `<tr><td class="mono"><span class="pick" data-cnp="${esc(cnp)}">${esc(cnp)}</span></td><td class="ok">valid</td><td>${i.sex}</td><td>${i.birthDate}${i.centuryInferred ? ' (century inferred)' : ''}</td><td>${esc(i.county.name)}</td></tr>`;
+    });
+    $('batchSummary').innerHTML = `<span class="ok">${ok} valid</span>, <span class="bad">${lines.length - ok} invalid</span>`;
+    $('batchOut').innerHTML = `<table><thead><tr><th>CNP</th><th>Result</th><th>Sex / message</th><th>Birth date</th><th>County</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  });
+
+  // ---- 5. Counties ----------------------------------------------------------------
+  function renderCounties() {
+    const f = $('countyFilter').value.trim().toLowerCase();
+    $('countyRows').innerHTML = COUNTIES
+      .filter((c) => !f || c.code.includes(f) || c.name.toLowerCase().includes(f))
+      .map((c) => `<tr><td class="mono">${c.code}</td><td>${esc(c.name)}</td><td>${c.type}</td><td>${c.iso3166_2 || '-'}</td><td>${c.validUntil || '-'}</td></tr>`)
+      .join('');
+  }
+  function lookup() {
+    const code = $('countyCode').value.trim() || '40';
+    const c = getCounty(code);
+    $('countyOut').innerHTML = `<code>${esc(`getCounty(${JSON.stringify(code)})\n// ${c ? json(c).replace(/\n/g, '\n// ') : 'undefined'}`)}</code>`;
+  }
+  $('countyFilter').addEventListener('input', renderCounties);
+  $('countyCode').addEventListener('input', lookup);
+  renderCounties();
+  lookup();
+
+  // ---- 6. Tests ---------------------------------------------------------------------
+  function renderResults(rows, extra) {
+    const failed = rows.filter((r) => !r.pass);
+    $('testOut').innerHTML = (failed.length === 0
+      ? `<p class="ok">PASS: all ${rows.length} tests passed${extra || ''}.</p>`
+      : `<p class="bad">FAIL: ${failed.length} of ${rows.length} tests failed.</p>`) +
+      `<table><thead><tr><th>Result</th><th>Input</th><th>Test</th></tr></thead><tbody>${rows.map((r) =>
+        `<tr><td class="${r.pass ? 'ok' : 'bad'}">${r.pass ? 'PASS' : 'FAIL'}</td><td class="mono">${esc(r.input)}</td><td>${esc(r.name)}${r.details ? `<br><span class="bad">${esc(r.details)}</span>` : ''}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function compareFields(info, expected) {
+    const actual = {
+      sex: info.sex, birthDate: info.birthDate, age: String(info.age), countyCode: info.county.code, county: info.county.code,
+      resident: String(info.resident), centuryInferred: String(info.centuryInferred), sequence: String(info.sequence),
+    };
+    return Object.entries(expected).filter(([k, v]) => actual[k] !== String(v)).map(([k, v]) => `${k}: expected ${v}, got ${actual[k]}`);
+  }
+  $('runVectors').addEventListener('click', () => {
+    const v = window.CNP_TEST_VECTORS;
+    if (!v) { $('testOut').innerHTML = '<p class="bad">test-vectors.js was not found.</p>'; return; }
+    const ref = v.referenceDate;
+    const rows = [
+      ...v.valid.map((t) => {
+        const r = validate(t.cnp, { referenceDate: ref });
+        const problems = r.valid ? compareFields(parse(t.cnp, { referenceDate: ref }), t.expected) : [`expected valid, got ${r.error}`];
+        return { name: t.description, input: t.cnp, pass: problems.length === 0, details: problems.join('; ') };
+      }),
+      ...v.invalid.map((t) => {
+        const r = validate(t.cnp, { referenceDate: ref });
+        const got = r.valid ? 'valid' : r.error;
+        return { name: `${t.description} (${t.error})`, input: String(t.cnp), pass: got === t.error, details: got === t.error ? '' : `expected ${t.error}, got ${got}` };
+      }),
+    ];
+    renderResults(rows, ` (reference date ${ref})`);
+  });
+  $('runStress').addEventListener('click', () => {
+    const count = Math.max(1, Math.min(1000000, Number($('stressCount').value) || 1));
+    const referenceDate = today();
+    const codes = COUNTIES.map((c) => c.code).filter((c) => c !== '47' && c !== '48');
+    const failures = [];
+    const started = performance.now();
+    for (let i = 0; i < count && failures.length < 20; i++) {
+      const o = {
+        referenceDate, sex: Math.random() < 0.5 ? 'male' : 'female', resident: Math.random() < 0.25,
+        county: codes[Math.floor(Math.random() * codes.length)], minAge: 0, maxAge: 100,
+      };
+      let cnp = '';
+      try {
+        cnp = generate(o);
+        const info = parse(cnp, { referenceDate });
+        const problems = !info ? [validate(cnp, { referenceDate }).error]
+          : compareFields(info, { sex: o.sex, resident: o.resident, county: o.county });
+        if (info && (info.age < o.minAge || info.age > o.maxAge)) problems.push(`age ${info.age} outside ${o.minAge}-${o.maxAge}`);
+        if (problems.length) failures.push({ name: JSON.stringify(o), input: cnp, pass: false, details: problems.join('; ') });
+      } catch (e) {
+        failures.push({ name: JSON.stringify(o), input: cnp || '(none)', pass: false, details: `${e.name}: ${e.message}` });
+      }
+    }
+    const ms = Math.round(performance.now() - started);
+    if (failures.length === 0) $('testOut').innerHTML = `<p class="ok">PASS: ${count} generated CNPs, all valid and matching their options (${ms} ms).</p>`;
+    else renderResults(failures);
+  });
+
+  // Open with an example, or with ?cnp=... from a link.
+  const fromUrl = new URLSearchParams(location.search).get('cnp');
+  $('cnp').value = fromUrl && /^\d{1,13}$/.test(fromUrl) ? fromUrl : '1900101120013';
+  check();
+})();
+</script>
+</body>
+</html>

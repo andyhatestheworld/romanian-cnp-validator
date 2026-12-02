@@ -1,0 +1,15 @@
+# Your own tests for the Python playground.
+# Run them with:  python examples/python/playground.py test mine
+#
+# One test per line:  CNP  expected  [field=value ...]
+#   expected is "valid" or an error code such as INVALID_CONTROL_DIGIT.
+#   After "valid" you can also check: sex= birthDate= age= county= resident= sequence=
+# Lines starting with # are comments. The same format works in every playground.
+
+1900101120013   valid                    sex=male birthDate=1990-01-01 county=12
+2851231431232   valid                    sex=female county=43 sequence=123
+7850305123450   valid                    resident=true birthDate=1985-03-05
+1900101120014   INVALID_CONTROL_DIGIT
+1000229120017   INVALID_DATE
+9900101120011   NIF_NOT_CNP
+1900101490013   INVALID_COUNTY

@@ -1,0 +1,38 @@
+# Once a year, opens an issue with the maintenance checklist (maintain-dependencies skill):
+# supported language versions, deprecated CI runners and actions, and the official CNP rules.
+name: Yearly review
+
+on:
+  schedule:
+    - cron: '0 8 15 1 *'   # 15 January, 08:00 UTC
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  open-issue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open the yearly review issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          year=$(date +%Y)
+          cat > body.md <<'EOF'
+          Yearly maintenance. An AI agent can do most of it with the `maintain-dependencies` skill
+          in `.claude/skills/`; the commands below also work by hand.
+
+          - [ ] Run `python .claude/skills/maintain-dependencies/scripts/check_versions.py`: outdated
+                GitHub Actions and end-of-life language versions in the CI matrix.
+          - [ ] Add new stable language versions to the CI matrix; drop end-of-life ones only after
+                deciding to raise the minimum (a breaking change: README, manifests and CI together).
+          - [ ] Look at the warnings of the latest CI run (deprecated actions, runner images).
+          - [ ] Merge or close the open Dependabot pull requests.
+          - [ ] Official rules: check every act in the README References for amendments
+                (legislatie.just.ro, mai.gov.ro, igi.mai.gov.ro, ANAF, PRADO). Report what was
+                searched, even when nothing changed.
+          - [ ] Run `bash .claude/skills/verify-all/scripts/verify_all.sh` locally before releasing.
+          EOF
+          gh issue create --title "Yearly review $year: versions, CI and official rules" --body-file body.md

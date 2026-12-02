@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="romanian_cnp_validator: validate, parse and generate Romanian CNPs">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#16213a"/>
+    </linearGradient>
+    <clipPath id="round"><rect width="1280" height="320" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="1280" height="320" fill="url(#bg)"/>
+    <!-- tricolour stripe -->
+    <rect x="0" y="0" width="12" height="320" fill="#002b7f"/>
+    <rect x="12" y="0" width="12" height="320" fill="#fcd116"/>
+    <rect x="24" y="0" width="12" height="320" fill="#ce1126"/>
+    <!-- faint digit grid -->
+    <g fill="#ffffff" fill-opacity="0.04" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="22">
+      <text x="860" y="40">279146358279 279146358279</text>
+      <text x="860" y="300">279146358279 279146358279</text>
+    </g>
+  </g>
+
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">
+    <text x="84" y="112" font-size="58" font-weight="700" fill="#e6edf3">romanian_cnp_validator</text>
+    <text x="86" y="154" font-size="22" fill="#9198a1">validate, parse and generate Romanian CNPs | every rule backed by an official source</text>
+
+    <!-- CNP digits, grouped like S AA LL ZZ JJ NNN C -->
+    <g font-size="44" font-weight="700" text-anchor="middle">
+      <rect x="84"  y="190" width="64"  height="72" rx="10" fill="none" stroke="#ab7df8" stroke-width="3"/>
+      <text x="116" y="242" fill="#ab7df8">1</text>
+      <rect x="160" y="190" width="88"  height="72" rx="10" fill="none" stroke="#4493f8" stroke-width="3"/>
+      <text x="204" y="242" fill="#4493f8">90</text>
+      <rect x="260" y="190" width="88"  height="72" rx="10" fill="none" stroke="#4493f8" stroke-width="3"/>
+      <text x="304" y="242" fill="#4493f8">01</text>
+      <rect x="360" y="190" width="88"  height="72" rx="10" fill="none" stroke="#4493f8" stroke-width="3"/>
+      <text x="404" y="242" fill="#4493f8">01</text>
+      <rect x="460" y="190" width="88"  height="72" rx="10" fill="none" stroke="#db61a2" stroke-width="3"/>
+      <text x="504" y="242" fill="#db61a2">12</text>
+      <rect x="560" y="190" width="112" height="72" rx="10" fill="none" stroke="#d29922" stroke-width="3"/>
+      <text x="616" y="242" fill="#d29922">001</text>
+      <rect x="684" y="190" width="64"  height="72" rx="10" fill="none" stroke="#3fb950" stroke-width="3"/>
+      <text x="716" y="242" fill="#3fb950">3</text>
+    </g>
+    <g font-size="16" fill="#9198a1" text-anchor="middle">
+      <text x="116" y="286">S</text>
+      <text x="204" y="286">AA</text>
+      <text x="304" y="286">LL</text>
+      <text x="404" y="286">ZZ</text>
+      <text x="504" y="286">JJ</text>
+      <text x="616" y="286">NNN</text>
+      <text x="716" y="286">C</text>
+    </g>
+
+    <g font-size="18" fill="#9198a1">
+      <text x="790" y="218">sex + century | birth date</text>
+      <text x="790" y="246">county | sequence | control digit</text>
+      <text x="790" y="274" fill="#3fb950">1900101120013 is valid</text>
+    </g>
+  </g>
+</svg>

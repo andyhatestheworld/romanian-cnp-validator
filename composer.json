@@ -1,0 +1,42 @@
+{
+    "name": "andyhatestheworld/romanian-cnp-validator",
+    "description": "Validate, parse and generate Romanian personal numeric codes (CNP). Zero dependencies, typed, rules backed by official sources.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["cnp", "romania", "romanian", "cod numeric personal", "validator", "validation", "parser", "generator", "mock data", "national id"],
+    "homepage": "https://github.com/andyhatestheworld/romanian-cnp-validator",
+    "authors": [
+        {
+            "name": "Andrei-Florin Opriș",
+            "homepage": "https://github.com/andyhatestheworld"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/andyhatestheworld/romanian-cnp-validator/issues",
+        "source": "https://github.com/andyhatestheworld/romanian-cnp-validator"
+    },
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "RomanianCnpValidator\\": "packages/php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "RomanianCnpValidator\\Tests\\": "packages/php/tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit -c packages/php/phpunit.xml.dist",
+        "analyse": "phpstan analyse -c packages/php/phpstan.neon.dist"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

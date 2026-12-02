@@ -1,0 +1,13 @@
+[package]
+name = "cnp-cross-check-rust"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "Cross-check runner for the Rust package. Built and run by scripts/cross-check/run.sh."
+
+[[bin]]
+name = "run_rust"
+path = "main.rs"
+
+[dependencies]
+romanian-cnp-validator = { path = "../../../packages/rust" }

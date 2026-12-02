@@ -1,0 +1,319 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 1 * *'   # monthly: catches runner images and tool releases that break the build
+  workflow_dispatch:
+
+jobs:
+  spec:
+    name: Generated data is up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python scripts/generate.py
+      - run: git diff --exit-code
+
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
+    defaults:
+      run:
+        working-directory: packages/python
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest
+      - name: Python playground still works
+        run: |
+          python ../../examples/python/playground.py test vectors
+          python ../../examples/python/playground.py test mine --date 2026-12-01
+          python ../../examples/python/playground.py test stress --count 2000 --seed 1
+      - name: mypy (strict)
+        run: mypy
+
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.4', '8.5', '8.6']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+      - run: composer install --no-interaction --no-progress
+      - run: composer test
+      - name: PHPStan (max level)
+        if: matrix.php == '8.4'
+        run: composer analyse -- --no-progress
+      - name: PHP playground still works
+        run: |
+          php examples/php/playground.php test vectors
+          php examples/php/playground.php test mine --date=2026-12-01
+          php examples/php/playground.php test stress --count=2000 --seed=1
+
+  c-cpp:
+    name: C/C++ (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux GCC, os: ubuntu-latest, cc: gcc, cxx: g++ }
+          - { name: Linux Clang, os: ubuntu-latest, cc: clang, cxx: clang++ }
+          - { name: macOS Clang, os: macos-latest, cc: clang, cxx: clang++ }
+          - { name: Windows MSVC, os: windows-latest, cc: cl, cxx: cl }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Configure
+        run: cmake -S packages/c -B build/c -DCMAKE_BUILD_TYPE=Release ${{ runner.os == 'Windows' && '-G Ninja' || '' }}
+      - name: Build (warnings are errors)
+        run: cmake --build build/c
+      - name: Test
+        run: ctest --test-dir build/c --output-on-failure
+      - name: C/C++ playground still works
+        shell: bash
+        run: |
+          build/c/cnp_playground test vectors
+          build/c/cnp_playground test mine --date=2026-12-01
+          build/c/cnp_playground test stress --count=2000 --seed=1
+
+  csharp:
+    name: C# / .NET (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the library (netstandard2.0 + net8.0, warnings are errors)
+        run: dotnet build packages/csharp/src/RomanianCnpValidator -c Release
+      - name: Test
+        run: dotnet test packages/csharp/tests/RomanianCnpValidator.Tests -c Release
+      - name: C# playground still works
+        shell: bash
+        run: |
+          dotnet build examples/csharp -c Release
+          dotnet run --project examples/csharp -c Release --no-build -- test vectors
+          dotnet run --project examples/csharp -c Release --no-build -- test mine --date=2026-12-01
+          dotnet run --project examples/csharp -c Release --no-build -- test stress --count=2000 --seed=1
+      - name: Package
+        run: dotnet pack packages/csharp/src/RomanianCnpValidator -c Release -o build/nuget
+
+  java:
+    name: Java ${{ matrix.java }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        java: ['17', '21', '25']
+        include:
+          - { os: windows-latest, java: '21' }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+          cache-dependency-path: packages/java/pom.xml
+      - name: Build, test, sources and javadoc (warnings are errors)
+        working-directory: packages/java
+        run: bash mvnw -B -ntp verify   # bash: works even if the executable bit is lost on Windows
+      - name: Java playground still works
+        run: |
+          java -cp packages/java/target/classes examples/java/Playground.java test vectors
+          java -cp packages/java/target/classes examples/java/Playground.java test mine --date=2026-12-01
+          java -cp packages/java/target/classes examples/java/Playground.java test stress --count=2000 --seed=1
+
+  go:
+    name: Go ${{ matrix.go }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        go: ['1.26', 'stable']
+        include:
+          - { os: windows-latest, go: 'stable' }
+    env:
+      GOTOOLCHAIN: local
+      GOTELEMETRY: 'off'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: gofmt
+        run: test -z "$(gofmt -l packages/go examples/go scripts/cross-check/go)" || { gofmt -l packages/go examples/go scripts/cross-check/go; exit 1; }
+      - name: go vet
+        run: |
+          go -C packages/go vet ./...
+          go -C examples/go vet .
+      - name: Test
+        run: go -C packages/go test -count=1 ./...
+      - name: Go playground still works
+        run: |
+          go -C examples/go run . test vectors
+          go -C examples/go run . test mine --date=2026-12-01
+          go -C examples/go run . test stress --count=2000 --seed=1
+
+  rust:
+    name: Rust ${{ matrix.rust }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        rust: ['1.70', stable]
+        include:
+          - { os: windows-latest, rust: stable }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust ${{ matrix.rust }}
+        run: |
+          rustup toolchain install ${{ matrix.rust }} --profile minimal --component clippy,rustfmt
+          rustup default ${{ matrix.rust }}
+      - name: rustfmt
+        if: matrix.rust == 'stable'
+        run: |
+          cargo fmt --check --manifest-path packages/rust/Cargo.toml
+          cargo fmt --check --manifest-path examples/rust/Cargo.toml
+          cargo fmt --check --manifest-path scripts/cross-check/rust/Cargo.toml
+      - name: clippy (warnings are errors)
+        if: matrix.rust == 'stable'
+        run: cargo clippy --manifest-path packages/rust/Cargo.toml --all-targets -- -D warnings
+      - name: Test (unit, vectors and doc tests)
+        run: cargo test --manifest-path packages/rust/Cargo.toml
+      - name: Rust playground still works
+        if: matrix.rust == 'stable'
+        run: |
+          P="cargo run -q --manifest-path examples/rust/Cargo.toml --"
+          $P test vectors
+          $P test mine --date=2026-12-01
+          $P test stress --count=2000 --seed=1
+
+  swift:
+    name: Swift (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu-24.04, not ubuntu-latest: setup-swift does not support Ubuntu 26.04 yet.
+        os: [ubuntu-24.04, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: swift-actions/setup-swift@v2
+        if: runner.os == 'Linux'
+      - run: swift --version
+      - name: Test
+        run: swift test
+      - name: Swift playground still works
+        run: |
+          swift build -c release --product cnp-playground
+          P="$(swift build -c release --show-bin-path)/cnp-playground"
+          "$P" test vectors
+          "$P" test mine --date=2026-12-01
+          "$P" test stress --count=2000 --seed=1
+
+  cross-check:
+    name: Cross-language check (all packages agree)
+    runs-on: ubuntu-24.04  # setup-swift does not support Ubuntu 26.04 yet
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - uses: swift-actions/setup-swift@v2
+      - name: Build the C runner
+        run: |
+          cmake -S packages/c -B build/c -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/c --target cnp_cross_check
+      - name: Compare JavaScript, Python, PHP, C, C#, Java, Go, Rust and Swift on ~97,000 inputs x 3 reference dates
+        run: bash scripts/cross-check/run.sh
+
+  javascript:
+    name: JavaScript / TypeScript (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24, 26]
+    defaults:
+      run:
+        working-directory: packages/javascript
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: packages/javascript/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Committed dist/ matches the source (served by jsDelivr from GitHub)
+        if: matrix.node == 22
+        run: |
+          if [ -n "$(git status --porcelain -- dist)" ]; then
+            git status --short -- dist
+            echo "::error::packages/javascript/dist is out of date. Run 'npm run build' and commit the result."
+            exit 1
+          fi

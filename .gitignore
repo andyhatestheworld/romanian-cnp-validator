@@ -1,0 +1,46 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+# ...except the JS build: it is committed so jsDelivr can serve it straight from GitHub.
+# CI fails if it gets out of sync with src/.
+!packages/javascript/dist/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local portable toolchains (PHP, Composer)
+tools/
+
+# PHP
+/vendor/
+/composer.lock
+.phpunit.cache/
+
+# Build output
+build/
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Java
+target/
+
+# Swift
+.build/
+.swiftpm/
+Package.resolved

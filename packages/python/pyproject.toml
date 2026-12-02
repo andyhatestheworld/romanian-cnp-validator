@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "romanian-cnp-validator"
+version = "1.0.0"
+description = "Validate, parse and generate Romanian personal numeric codes (CNP). Zero dependencies, typed, rules backed by official sources."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Andrei-Florin Opriș" }]
+requires-python = ">=3.11"
+keywords = ["cnp", "romania", "romanian", "cod numeric personal", "validator", "parser", "generator", "mock data", "national id"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Libraries",
+  "Topic :: Utilities",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "mypy>=1.10"]
+
+[project.urls]
+Homepage = "https://github.com/andyhatestheworld/romanian-cnp-validator"
+Documentation = "https://github.com/andyhatestheworld/romanian-cnp-validator#readme"
+Issues = "https://github.com/andyhatestheworld/romanian-cnp-validator/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/romanian_cnp_validator"]
+
+[tool.hatch.build.targets.sdist]
+# Tests read ../../spec, which is not part of the package, so they stay in the repository.
+include = ["src", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "src"]
+addopts = "--doctest-modules"
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]

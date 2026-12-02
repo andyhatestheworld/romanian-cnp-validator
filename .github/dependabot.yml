@@ -1,0 +1,41 @@
+# Dependabot opens pull requests when a dev dependency or a GitHub Action has a new version.
+# The libraries themselves have no runtime dependencies; these are test and build tools only.
+# Minor and patch updates are grouped into one pull request per ecosystem, to keep the noise low.
+# CI runs on every pull request, so an update is merged only when everything still passes.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: npm
+    directory: /packages/javascript
+    schedule: { interval: monthly }
+    groups:
+      npm-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+
+  - package-ecosystem: pip
+    directory: /packages/python
+    schedule: { interval: monthly }
+    groups:
+      pip-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+
+  - package-ecosystem: composer
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      composer-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+
+  - package-ecosystem: nuget
+    directory: /packages/csharp
+    schedule: { interval: monthly }
+    groups:
+      nuget-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+
+  - package-ecosystem: maven
+    directory: /packages/java
+    schedule: { interval: monthly }
+    groups:
+      maven-minor-patch: { patterns: ["*"], update-types: [minor, patch] }

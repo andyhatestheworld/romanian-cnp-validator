@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Enum members and record parameters are self-explanatory; the rest of the API is documented. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IsTrimmable Condition="'$(TargetFramework)' == 'net8.0'">true</IsTrimmable>
+    <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
+
+    <PackageId>RomanianCnpValidator</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Andrei-Florin Opriș</Authors>
+    <Description>Validate, parse and generate Romanian personal numeric codes (CNP). Zero dependencies, rules backed by official sources.</Description>
+    <PackageTags>cnp;romania;romanian;cod-numeric-personal;validator;validation;parser;generator;mock-data;national-id</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/andyhatestheworld/romanian-cnp-validator</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/andyhatestheworld/romanian-cnp-validator</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <Copyright>Copyright (c) 2026 Andrei-Florin Opriș</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>

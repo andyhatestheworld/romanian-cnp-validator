@@ -1,0 +1,10 @@
+# Same line endings on every OS, so generated files are byte-identical in CI.
+* text=auto eol=lf
+
+# Build output and generated data: hide from diffs and GitHub language stats.
+packages/javascript/dist/** linguist-generated=true -diff
+packages/javascript/src/data/** linguist-generated=true
+
+# Windows batch files need CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf

@@ -1,0 +1,20 @@
+[package]
+name = "romanian-cnp-validator"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Validate, parse and generate Romanian personal numeric codes (CNP). Zero dependencies, rules backed by official sources."
+authors = ["Andrei-Florin Opriș"]
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/andyhatestheworld/romanian-cnp-validator"
+homepage = "https://github.com/andyhatestheworld/romanian-cnp-validator"
+documentation = "https://docs.rs/romanian-cnp-validator"
+keywords = ["cnp", "romania", "validator", "national-id", "mock-data"]
+categories = ["parser-implementations", "data-structures"]
+
+[dependencies]
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
