@@ -186,6 +186,18 @@ jobs:
           server-password: MAVEN_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: The imported key is the published signing key
+        env:
+          # Public fingerprint of the release key (keyserver.ubuntu.com, keys.openpgp.org).
+          EXPECTED: 08967935024CFF00075D7A16D6B88B917A940F32
+        run: |
+          gpg --list-secret-keys --keyid-format long
+          found=$(gpg --list-secret-keys --with-colons | awk -F: '$1=="fpr"{print $10}' | tr '\n' ' ')
+          echo "Imported secret keys: $found"
+          case " $found " in
+            *" $EXPECTED "*) echo "OK: the release key is present." ;;
+            *) echo "::error::GPG_PRIVATE_KEY does not hold the key $EXPECTED"; exit 1 ;;
+          esac
       - name: Is this version already on Maven Central?
         id: exists
         run: |
