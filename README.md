@@ -931,6 +931,7 @@ romanian-cnp-validator/
 +-- docs/
 |   +-- algorithm.md         # the algorithm in pseudocode, step by step
 |   +-- banner.svg           # the README banner
+|   +-- social-preview.*     # the link preview image (repository settings and the demo page)
 +-- site/index.html          # the live demo page (GitHub Pages)
 +-- .claude/skills/           # maintenance skills for AI agents; their scripts also run on their own
 +-- CLAUDE.md                # project rules for AI assistants

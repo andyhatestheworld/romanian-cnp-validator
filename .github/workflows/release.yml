@@ -1,0 +1,160 @@
+# Publishes a release when a version tag (v1.2.3) is pushed.
+#
+# Uses trusted publishing (OpenID Connect): the registries trust this workflow file in this
+# repository, so no API tokens are stored anywhere. Each registry has a "trusted publisher"
+# entry for andyhatestheworld/romanian-cnp-validator, workflow release.yml, no environment.
+# A version that is already on a registry is skipped, so a failed run can simply be re-run.
+#
+# Not published here: Go and Swift (the git tags are the release), PHP (Packagist reads the
+# tags), C/C++ (CMake FetchContent from the tag) and Maven Central (see the release skill).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Tag matches every package version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: |
+          ref="${GITHUB_REF_NAME}"
+          version="${ref#v}"
+          if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Run this workflow from a tag like v1.2.3, got '$ref'"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Every package is at the tag's version
+        run: |
+          out="$(python3 .claude/skills/release/scripts/bump_version.py "${{ steps.v.outputs.version }}" --check)"
+          echo "$out"
+          echo "$out" | grep -q "^Already at " || { echo "::error::Versions differ from the tag. Run bump_version.py first."; exit 1; }
+
+  npm:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/javascript
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24          # ships npm 11, which trusted publishing needs
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Publish (skipped if this version is already on npm)
+        run: |
+          V="${{ needs.check.outputs.version }}"
+          if npm view "romanian-cnp-validator@$V" version >/dev/null 2>&1; then
+            echo "romanian-cnp-validator@$V is already on npm, skipping."
+          else
+            npm publish --provenance --access public
+          fi
+
+  pypi:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Test and build
+        working-directory: packages/python
+        run: |
+          python -m pip install --upgrade pip build
+          python -m pip install -e ".[dev]"
+          pytest -q
+          python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/python/dist
+          skip-existing: true
+
+  crates:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/rust
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish (skipped if this version is already on crates.io)
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          V="${{ needs.check.outputs.version }}"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -A 'romanian-cnp-validator release' \
+            "https://crates.io/api/v1/crates/romanian-cnp-validator/$V")
+          if [ "$code" = "200" ]; then
+            echo "romanian-cnp-validator $V is already on crates.io, skipping."
+          else
+            cargo publish --locked
+          fi
+
+  nuget:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test packages/csharp/tests/RomanianCnpValidator.Tests
+      - run: dotnet pack packages/csharp/src/RomanianCnpValidator -c Release -o build/nuget
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: andyhatestheworld   # nuget.org profile name, not a secret
+      - name: Publish (skipped if this version is already on NuGet)
+        run: >
+          dotnet nuget push "build/nuget/*.nupkg"
+          --api-key "${{ steps.login.outputs.NUGET_API_KEY }}"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+  github-release:
+    name: GitHub Release
+    needs: [check, npm, pypi, crates, nuget]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the release (skipped if it exists)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists, skipping."
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          fi
