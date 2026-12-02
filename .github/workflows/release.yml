@@ -102,20 +102,25 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo test --locked
-      - uses: rust-lang/crates-io-auth-action@v1
-        id: auth
-      - name: Publish (skipped if this version is already on crates.io)
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+      - name: Is this version already on crates.io?
+        id: exists
         run: |
           V="${{ needs.check.outputs.version }}"
           code=$(curl -s -o /dev/null -w '%{http_code}' -A 'romanian-cnp-validator release' \
             "https://crates.io/api/v1/crates/romanian-cnp-validator/$V")
           if [ "$code" = "200" ]; then
             echo "romanian-cnp-validator $V is already on crates.io, skipping."
-          else
-            cargo publish --locked
+            echo "published=true" >> "$GITHUB_OUTPUT"
           fi
+      # The token is requested only when there is something to publish.
+      - uses: rust-lang/crates-io-auth-action@v1
+        if: steps.exists.outputs.published != 'true'
+        id: auth
+      - name: Publish
+        if: steps.exists.outputs.published != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked
 
   nuget:
     needs: check
