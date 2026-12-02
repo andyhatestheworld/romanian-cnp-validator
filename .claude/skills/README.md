@@ -12,6 +12,7 @@ plain Python 3 (standard library) or bash, so a human can run them too.
 | `update-readme` | Any README or documentation edit | `update-readme/scripts/check_readme.py` |
 | `review-contribution` | Reviewing a PR, patch or branch from someone else | uses the scripts above |
 | `maintain-dependencies` | Dev dependency and CI matrix updates, deprecated actions, yearly check of the official rules (Dependabot, a monthly CI run and a yearly issue do the routine part) | `maintain-dependencies/scripts/check_versions.py` |
+| `triage-ci` | A red or stuck GitHub Actions run: CI, Pages, Release or a Dependabot PR | uses `tools/gh` and the scripts above |
 | `release` | Version bumps, tags, first push, publishing to registries | `release/scripts/bump_version.py X.Y.Z [--check]` |
 
 Quick checks (seconds):

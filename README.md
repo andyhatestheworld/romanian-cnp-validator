@@ -1,5 +1,17 @@
 <p align="center"><img src="docs/banner.svg" alt="romanian_cnp_validator: validate, parse and generate Romanian CNPs" width="100%"></p>
 
+<p align="center">
+  <a href="https://github.com/andyhatestheworld/romanian-cnp-validator/actions/workflows/ci.yml"><img src="https://github.com/andyhatestheworld/romanian-cnp-validator/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/andyhatestheworld/romanian-cnp-validator" alt="License: MIT"></a>
+  <a href="https://www.npmjs.com/package/romanian-cnp-validator"><img src="https://img.shields.io/npm/v/romanian-cnp-validator?logo=npm" alt="npm"></a>
+  <a href="https://pypi.org/project/romanian-cnp-validator/"><img src="https://img.shields.io/pypi/v/romanian-cnp-validator?logo=pypi&logoColor=white" alt="PyPI"></a>
+  <a href="https://crates.io/crates/romanian-cnp-validator"><img src="https://img.shields.io/crates/v/romanian-cnp-validator?logo=rust" alt="crates.io"></a>
+  <a href="https://www.nuget.org/packages/RomanianCnpValidator"><img src="https://img.shields.io/nuget/v/RomanianCnpValidator?logo=nuget" alt="NuGet"></a>
+  <a href="https://central.sonatype.com/artifact/io.github.andyhatestheworld/romanian-cnp-validator"><img src="https://img.shields.io/maven-central/v/io.github.andyhatestheworld/romanian-cnp-validator?logo=apachemaven" alt="Maven Central"></a>
+  <a href="https://packagist.org/packages/andyhatestheworld/romanian-cnp-validator"><img src="https://img.shields.io/packagist/v/andyhatestheworld/romanian-cnp-validator?logo=packagist&logoColor=white" alt="Packagist"></a>
+  <a href="https://pkg.go.dev/github.com/andyhatestheworld/romanian-cnp-validator/packages/go"><img src="https://pkg.go.dev/badge/github.com/andyhatestheworld/romanian-cnp-validator/packages/go.svg" alt="Go Reference"></a>
+</p>
+
 # Romanian CNP Validator
 
 Validate, parse and generate Romanian personal numeric codes (**CNP**, *Cod Numeric Personal*): zero dependencies, fully typed, and every rule backed by an official source you can check yourself.
@@ -996,6 +1008,7 @@ The repository ships a set of maintenance skills in [`.claude/skills/`](.claude/
 | `update-readme` | Keeps the documentation ASCII-only, sourced and with working links and executed examples |
 | `review-contribution` | Reviews a pull request the way the maintainer does |
 | `maintain-dependencies` | Updates dev dependencies and the CI matrix, and the yearly check of the official rules |
+| `triage-ci` | Diagnoses a failing GitHub Actions run and fixes it with as few pushes as possible |
 | `release` | Version bumps, tags and publishing to every registry |
 
 You don't need an AI agent to use them. The scripts are plain Python (standard library) and bash, so you can run them yourself before opening a pull request:

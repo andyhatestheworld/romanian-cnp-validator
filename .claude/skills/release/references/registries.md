@@ -1,67 +1,75 @@
 # Registries: setup and publish
 
-The owner runs every command that uses a secret. Paths are relative to the
-repository root. Replace X.Y.Z with the version.
+`.github/workflows/release.yml` publishes everything when a tag `vX.Y.Z` is pushed. This file
+explains how each registry is wired, what was done once by hand, and how to check the result.
+The owner does every login, token, 2FA prompt and web form; never type or store a secret.
 
-| Package | Registry | Name |
-|---|---|---|
-| JavaScript/TS | npm (+ jsDelivr/unpkg CDN) | `romanian-cnp-validator` |
-| Python | PyPI | `romanian-cnp-validator` (import `romanian_cnp_validator`) |
-| PHP | Packagist | `andyhatestheworld/romanian-cnp-validator` (root `composer.json`) |
-| C# | NuGet | `RomanianCnpValidator` |
-| Java/Kotlin | Maven Central | `io.github.andyhatestheworld:romanian-cnp-validator` |
-| Go | Go module proxy | `github.com/andyhatestheworld/romanian-cnp-validator/packages/go` |
-| Rust | crates.io | `romanian-cnp-validator` |
-| Swift | SwiftPM (git tags) + Swift Package Index | root `Package.swift`, product `RomanianCnpValidator` |
-| C/C++ | none (CMake FetchContent from the git tag) | `romanian_cnp::romanian_cnp` |
+| Package | Registry | Name | How it is published |
+|---|---|---|---|
+| JavaScript/TS | npm (+ jsDelivr/unpkg) | `romanian-cnp-validator` | release.yml, trusted publishing |
+| Python | PyPI | `romanian-cnp-validator` | release.yml, trusted publishing |
+| Rust | crates.io | `romanian-cnp-validator` | release.yml, trusted publishing |
+| C# | NuGet | `RomanianCnpValidator` | release.yml, trusted publishing (NuGet/login) |
+| Java/Kotlin | Maven Central | `io.github.andyhatestheworld:romanian-cnp-validator` | release.yml, user token + GPG (repository secrets) |
+| PHP | Packagist | `andyhatestheworld/romanian-cnp-validator` | Packagist reads the tag (root `composer.json`) |
+| Go | Go module proxy | `github.com/andyhatestheworld/romanian-cnp-validator/packages/go` | the tag `packages/go/vX.Y.Z` |
+| Swift | SwiftPM | root `Package.swift` | the tag `vX.Y.Z` |
+| C/C++ | none | CMake `FetchContent` | the tag `vX.Y.Z` |
 
-## npm
-- **One-time setup:** an npmjs.com account with two-factor auth, then `npm login`.
-- **Publish:** `cd packages/javascript && npm publish`. `prepublishOnly` runs typecheck, tests and build.
-- **Verify:** `npm view romanian-cnp-validator version`, and the README CDN URL `cdn.jsdelivr.net/npm/romanian-cnp-validator@X/dist/cnp.min.js`.
+Every trusted publisher entry uses: owner `andyhatestheworld`, repository
+`romanian-cnp-validator`, workflow `release.yml`, no environment. Renaming the workflow file
+or adding an environment breaks all of them.
 
-## PyPI
-- **One-time setup:** a pypi.org account with 2FA, then an API token (scope: this project after the first upload).
-- **Publish:** `cd packages/python && python -m build && python -m twine upload dist/*` (twine asks for the token; user `__token__`).
-- **Verify:** `pip index versions romanian-cnp-validator`, or a clean venv `pip install romanian-cnp-validator==X.Y.Z`.
+## How the release workflow behaves
 
-## Packagist
-- **One-time setup:** sign in at packagist.org with GitHub, Submit the repository URL, and enable the GitHub
-  integration so new tags update automatically.
-- **Publish:** nothing to run. Packagist reads the `vX.Y.Z` tag. `composer.json` deliberately has no `version` field.
-- **Verify:** the package page lists X.Y.Z, and `composer require andyhatestheworld/romanian-cnp-validator:^X.Y` works in a scratch folder.
+- `check` refuses to run unless every package is at the tag's version (`bump_version.py --check`).
+- Each registry job first checks whether the version is already published and skips it, so a
+  failed run can be re-run ("Re-run failed jobs") without errors from the registries that worked.
+- "Run workflow" with a `tag` input publishes an existing tag using the workflow from `main`.
+  It refuses if any package source changed since the tag; only the publishing setup may differ.
+  Use it to add a registry to a version that is already tagged, never to move a tag.
+- `github-release` runs last and creates the GitHub Release if it does not exist.
 
-## NuGet
-- **One-time setup:** a nuget.org account, then an API key scoped to `RomanianCnpValidator` (push).
-- **Publish:** `dotnet pack packages/csharp/src/RomanianCnpValidator -c Release -o build/nuget`, then
-  `dotnet nuget push build/nuget/RomanianCnpValidator.X.Y.Z.nupkg --api-key <key> --source https://api.nuget.org/v3/index.json`.
-- **Verify:** nuget.org shows the package after validation (minutes), and `dotnet add package RomanianCnpValidator --version X.Y.Z` works.
+## One-time setup (already done for 1.0.0)
 
-## Maven Central (the most setup)
-- **One-time setup:**
-  1. A central.sonatype.com account, signed in with GitHub. The namespace `io.github.andyhatestheworld` is verified automatically.
-  2. Generate a user token, and put it in `~/.m2/settings.xml` as `<server><id>central</id>...` (outside the repository).
-  3. A GPG key: `gpg --full-generate-key`, then publish the public key with `gpg --keyserver keyserver.ubuntu.com --send-keys <id>`.
-  4. Add a `release` profile to `packages/java/pom.xml` with `maven-gpg-plugin` (sign) and
-     `org.sonatype.central:central-publishing-maven-plugin` (publishingServerId `central`, autoPublish as wanted).
-     This is **not in the pom yet**; add it in the first release and verify it with `./mvnw -P release verify`.
-- **Publish:** `cd packages/java && ./mvnw -P release deploy`. Validation and publishing then show on the Central portal.
-- **Verify:** `https://repo1.maven.org/maven2/io/github/andyhatestheworld/romanian-cnp-validator/X.Y.Z/` exists. It can take up to 30 minutes.
+- **npm** and **crates.io** cannot trust a workflow for a package that does not exist yet, so the
+  very first version was published by hand (`npm login` + `npm publish --access public`;
+  `cargo login <token>` + `cargo publish`). Then the trusted publisher was added in the
+  package settings. npm needs npm 11.5+ in CI, hence Node 24 in that job.
+- **PyPI** accepted a "pending publisher" before the project existed.
+- **NuGet**: a policy at nuget.org/account/trustedpublishing, glob `RomanianCnpValidator`, scope
+  "push new packages and package versions". The workflow passes the profile name in `NuGet/login`.
+- **Packagist**: the repository URL was submitted once; the GitHub integration picks up new tags.
+- **Maven Central**: namespace `io.github.andyhatestheworld` verified through GitHub; a user
+  token from central.sonatype.com (expires 2028-01-31) in the secrets `MAVEN_CENTRAL_USERNAME`
+  and `MAVEN_CENTRAL_PASSWORD`; an RSA 4096 signing key, fingerprint
+  `08967935024CFF00075D7A16D6B88B917A940F32` (expires 2029-12-01), in `GPG_PRIVATE_KEY` and
+  `GPG_PASSPHRASE`. The `release` profile in `packages/java/pom.xml` signs and uploads. The
+  workflow checks that the imported key has that fingerprint before publishing.
 
-## crates.io
-- **One-time setup:** log in at crates.io with GitHub, create an API token, then `cargo login` (it asks for the token).
-- **Publish:** `cd packages/rust && cargo package --list` (review the files), then `cargo publish`.
-- **Verify:** crates.io shows X.Y.Z, and docs.rs builds the documentation within minutes.
+## Known pitfalls (seen while releasing 1.0.0)
 
-## Go
-- **Publish:** pushing the tag `packages/go/vX.Y.Z` is the release. Trigger indexing with
-  `GOPROXY=https://proxy.golang.org go list -m github.com/andyhatestheworld/romanian-cnp-validator/packages/go@vX.Y.Z`.
-- **Verify:** pkg.go.dev shows the version (request it on the page if it does not appear).
+- **Git for Windows' gpg 2.4** creates `~/.gnupg/common.conf` with `use-keyboxd`, but ships no
+  keyboxd: "can't connect to the keyboxd". Remove that line (only safe while the folder has no keys).
+- **`gpg --send-keys` can fail silently** when port 11371 is blocked. Upload over HTTPS instead
+  (keyserver.ubuntu.com `/pks/add`, keys.openpgp.org `/vks/v1/upload`) and check
+  `https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x<fingerprint>`.
+- **Maven Central "Could not find a public key by the key fingerprint"** right after uploading a
+  new key: propagation delay. Wait, then publish again; a failed deployment publishes nothing.
+- **Trusted publishing "No Trusted Publishing config found"**: the registry form is missing or a
+  field differs from the values above.
+- npm briefly showed a `0.0.0-stage` version during the first manual publish; `latest` stayed
+  correct. Check the versions tab after a manual publish.
 
-## Swift
-- **Publish:** pushing the tag `vX.Y.Z` is the release.
-- **One-time setup:** submit the repository at swiftpackageindex.com (add-a-package form, via GitHub).
-- **Verify:** a scratch package with `.package(url: ..., from: "X.Y.Z")` resolves with `swift package resolve`.
+## Verify after a release
 
-## C/C++
-- **Publish:** the tag is the release. vcpkg/Conan recipes are optional later work.
+- npm: `npm view romanian-cnp-validator version`, then install in an empty folder.
+- PyPI: `pip download romanian-cnp-validator==X.Y.Z --no-deps` (needs Python 3.11+ to install).
+- crates.io and docs.rs: `https://docs.rs/romanian-cnp-validator/X.Y.Z`.
+- NuGet: `https://api.nuget.org/v3-flatcontainer/romaniancnpvalidator/index.json` (indexing takes 10-60 min).
+- Maven Central: `https://repo1.maven.org/maven2/io/github/andyhatestheworld/romanian-cnp-validator/X.Y.Z/` (up to 30 min).
+- Packagist: `https://repo.packagist.org/p2/andyhatestheworld/romanian-cnp-validator.json`.
+- Go: `https://proxy.golang.org/github.com/andyhatestheworld/romanian-cnp-validator/packages/go/@v/list`;
+  ask pkg.go.dev to index with `curl -X POST -H "Content-Length: 0" https://pkg.go.dev/fetch/<module>@vX.Y.Z`.
+- CDN: `https://cdn.jsdelivr.net/npm/romanian-cnp-validator@<major>/dist/cnp.min.js` and the
+  GitHub variant `@vX.Y.Z`.

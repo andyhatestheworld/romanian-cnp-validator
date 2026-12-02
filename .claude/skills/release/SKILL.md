@@ -39,17 +39,11 @@ no AI co-author line (CLAUDE.md).
 
 ## 2. Push and watch CI
 
-- **First push only:** the user creates the GitHub repository `andyhatestheworld/romanian-cnp-validator`.
-  Make it public: CI minutes are unlimited for public repositories, while macOS jobs on private
-  ones consume the free quota 10x faster. Then `git remote add origin ...` and `git push -u origin main`.
-  Then the user sets Settings > Pages > Source to "GitHub Actions", so `pages.yml` publishes the live demo
-  (`site/index.html`) at `https://andyhatestheworld.github.io/romanian-cnp-validator/`.
-- **Watch the run.** The first run is the first time the code meets Linux/macOS GCC and Clang,
-  Python 3.11-3.15, PHP 8.3-8.6, Go 1.26+, Node 22-26, Java 17/25, Rust 1.70 and Swift on macOS/Linux. Expect possible
-  platform fixes. For each failing job, read the log, reproduce locally if you can, fix in every
-  affected language (fix-across-languages skill), and push again. Do not tag until CI is green.
+The repository is public and Pages is already enabled (Source: GitHub Actions). Push the release
+commit to `main` and wait for CI to be green on every job. Fix failures first (fix-across-languages
+skill for code, maintain-dependencies for runners and versions). Never tag a red commit.
 
-## 3. Tag
+## 3. Tag: this publishes
 
 ```bash
 git tag -a vX.Y.Z -m "Release X.Y.Z"
@@ -57,24 +51,21 @@ git tag -a packages/go/vX.Y.Z -m "Go module X.Y.Z"   # Go modules in a subfolder
 git push origin vX.Y.Z packages/go/vX.Y.Z
 ```
 
-Then the user creates a GitHub Release from `vX.Y.Z`, with notes from the commit log.
-The tag alone already enables:
-- jsDelivr from GitHub (`@vX.Y.Z`);
-- CMake `FetchContent` (`GIT_TAG vX.Y.Z`);
-- SwiftPM (`from: "X.Y.Z"`; SwiftPM accepts the `v` prefix);
-- Go (`go get ...@vX.Y.Z`).
+Pushing `vX.Y.Z` starts `.github/workflows/release.yml`, which publishes to npm, PyPI, crates.io,
+NuGet and Maven Central, then creates the GitHub Release. Ask the user before pushing a tag:
+it publishes to public registries and cannot be undone. Never move or delete a pushed tag
+(the Go proxy and the registries keep what they saw); release a new patch version instead.
 
-## 4. Publish
+The tags alone also release Go, Swift (SwiftPM), PHP (Packagist) and C/C++ (CMake FetchContent),
+and make the jsDelivr GitHub URL `@vX.Y.Z` work.
 
-`references/registries.md` has the one-time setup and the exact publish command for each
-registry, plus how to verify the result. Usual order: npm, PyPI, NuGet, crates.io and
-Maven Central (owner runs the commands), then Packagist and the Swift Package Index (web
-forms, once), then confirm Go via `proxy.golang.org`.
+## 4. Watch the release and verify
 
-After each publish, check the real result:
-- the registry page shows X.Y.Z;
-- a clean install works (for example `npm view romanian-cnp-validator version`, `pip index versions ...`);
-- the CDN URL in the README returns the file.
+- `tools/gh/bin/gh run watch <id>` on the Release run. If a job fails, read its log, fix the cause
+  (often a registry setting, see the pitfalls in `references/registries.md`) and use
+  "Re-run failed jobs": jobs whose version is already published skip themselves.
+- Then check every registry with the commands in `references/registries.md`. NuGet and Maven
+  Central take up to an hour to show a new version; say so instead of reporting a failure.
 
 ## 5. Report
 
