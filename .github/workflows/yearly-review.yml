@@ -34,5 +34,8 @@ jobs:
                 (legislatie.just.ro, mai.gov.ro, igi.mai.gov.ro, ANAF, PRADO). Report what was
                 searched, even when nothing changed.
           - [ ] Run `bash .claude/skills/verify-all/scripts/verify_all.sh` locally before releasing.
+          - [ ] Maven Central: the user token in the MAVEN_CENTRAL_* secrets expires on the date chosen
+                at central.sonatype.com (first one: 2028-01-31). Renew it and update the secrets; also
+                check the GPG key's expiry (`gpg --list-keys`) and extend it if it ends within a year.
           EOF
           gh issue create --title "Yearly review $year: versions, CI and official rules" --body-file body.md

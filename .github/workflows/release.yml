@@ -5,14 +5,25 @@
 # entry for andyhatestheworld/romanian-cnp-validator, workflow release.yml, no environment.
 # A version that is already on a registry is skipped, so a failed run can simply be re-run.
 #
+# Maven Central has no trusted publishing: it uses the repository secrets MAVEN_CENTRAL_USERNAME,
+# MAVEN_CENTRAL_PASSWORD (a Central Portal user token), GPG_PRIVATE_KEY and GPG_PASSPHRASE.
+#
 # Not published here: Go and Swift (the git tags are the release), PHP (Packagist reads the
-# tags), C/C++ (CMake FetchContent from the tag) and Maven Central (see the release skill).
+# tags) and C/C++ (CMake FetchContent from the tag).
+#
+# Manual run ("Run workflow", tag input): publishes an existing tag with this branch's workflow,
+# for example to add a registry later. It refuses to run if any package source differs from
+# the tag, so a tag's version always contains exactly the tagged code.
 name: Release
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish, for example v1.0.0
+        required: true
 
 permissions:
   contents: read
@@ -25,14 +36,26 @@ jobs:
       version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - id: v
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
-          ref="${GITHUB_REF_NAME}"
+          ref="${INPUT_TAG:-$GITHUB_REF_NAME}"
           version="${ref#v}"
           if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::Run this workflow from a tag like v1.2.3, got '$ref'"; exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$ref" != "$GITHUB_REF_NAME" ]; then
+            git rev-parse --verify --quiet "refs/tags/$ref" >/dev/null || { echo "::error::No tag $ref"; exit 1; }
+            # Only the publishing setup (workflows, the Maven release profile) may differ from the tag.
+            if ! git diff --quiet "$ref" HEAD -- packages spec ':(exclude)packages/java/pom.xml'; then
+              git diff --stat "$ref" HEAD -- packages spec ':(exclude)packages/java/pom.xml'
+              echo "::error::Package sources changed since $ref; publish a new version instead."; exit 1
+            fi
+          fi
       - name: Every package is at the tag's version
         run: |
           out="$(python3 .claude/skills/release/scripts/bump_version.py "${{ steps.v.outputs.version }}" --check)"
@@ -146,9 +169,43 @@ jobs:
           --source https://api.nuget.org/v3/index.json
           --skip-duplicate
 
+  maven:
+    needs: check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/java
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: Is this version already on Maven Central?
+        id: exists
+        run: |
+          V="${{ needs.check.outputs.version }}"
+          code=$(curl -s -o /dev/null -w '%{http_code}'             "https://repo1.maven.org/maven2/io/github/andyhatestheworld/romanian-cnp-validator/$V/romanian-cnp-validator-$V.pom")
+          if [ "$code" = "200" ]; then
+            echo "romanian-cnp-validator $V is already on Maven Central, skipping."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test, sign and publish
+        if: steps.exists.outputs.published != 'true'
+        env:
+          MAVEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: ./mvnw -B -ntp -P release deploy
+
   github-release:
     name: GitHub Release
-    needs: [check, npm, pypi, crates, nuget]
+    needs: [check, npm, pypi, crates, nuget, maven]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -158,8 +215,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "Release $GITHUB_REF_NAME already exists, skipping."
+          tag="v${{ needs.check.outputs.version }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists, skipping."
           else
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+            gh release create "$tag" --title "$tag" --generate-notes --verify-tag
           fi
