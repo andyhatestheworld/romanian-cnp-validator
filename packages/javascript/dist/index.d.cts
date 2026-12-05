@@ -101,4 +101,5 @@ declare function generate(options?: GenerateOptions): string;
 
 declare const COUNTIES: readonly County[];
 
-export { CONTROL_KEY, COUNTIES, type CnpErrorCode, type CnpInfo, type County, type CountyType, type DateInput, type GenerateOptions, type Sex, type ValidateOptions, type ValidationResult, computeControlDigit, generate, getCounty, isValid, parse, validate };
+export { CONTROL_KEY, COUNTIES, computeControlDigit, generate, getCounty, isValid, parse, validate };
+export type { CnpErrorCode, CnpInfo, County, CountyType, DateInput, GenerateOptions, Sex, ValidateOptions, ValidationResult };
