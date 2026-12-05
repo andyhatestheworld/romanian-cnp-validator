@@ -9,12 +9,26 @@ updates:
     schedule: { interval: monthly }
     groups:
       actions: { patterns: ["*"] }
+    ignore:
+      # setup-swift v3 fails to verify the Swift toolchain signature (gpg "No public key").
+      # Remove this entry once a v3 release fixes it.
+      - dependency-name: swift-actions/setup-swift
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: npm
     directory: /packages/javascript
     schedule: { interval: monthly }
     groups:
       npm-minor-patch: { patterns: ["*"], update-types: [minor, patch] }
+    ignore:
+      # The types must match the oldest supported Node (package.json "engines"), so code cannot
+      # use newer Node APIs by accident. Raise this together with the Node minimum.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # TypeScript 7 (the native compiler) breaks tsup's declaration build. Remove this entry
+      # once tsup supports it.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: pip
     directory: /packages/python
